@@ -321,7 +321,10 @@ class DocumentationSite {
         
         if (!tocNav || headings.length === 0) return;
 
-        let tocHTML = '<ul>';
+        tocNav.textContent = '';
+
+        const rootList = document.createElement('ul');
+        const listStack = [rootList];
         let currentLevel = 2;
         
         headings.forEach((heading, index) => {
@@ -330,20 +333,38 @@ class DocumentationSite {
             }
             
             const level = parseInt(heading.tagName.substring(1));
-            const title = heading.textContent;
-            
-            if (level > currentLevel) {
-                tocHTML += '<ul class="nested">'.repeat(level - currentLevel);
-            } else if (level < currentLevel) {
-                tocHTML += '</ul>'.repeat(currentLevel - level);
+            const title = heading.textContent || '';
+
+            while (level > currentLevel) {
+                const parentList = listStack[listStack.length - 1];
+                let lastItem = parentList.lastElementChild;
+                if (!lastItem) {
+                    lastItem = document.createElement('li');
+                    parentList.appendChild(lastItem);
+                }
+
+                const nested = document.createElement('ul');
+                nested.className = 'nested';
+                lastItem.appendChild(nested);
+                listStack.push(nested);
+                currentLevel++;
             }
-            
-            tocHTML += `<li><a href="#${heading.id}" class="toc-link">${title}</a></li>`;
-            currentLevel = level;
+
+            while (level < currentLevel && listStack.length > 1) {
+                listStack.pop();
+                currentLevel--;
+            }
+
+            const li = document.createElement('li');
+            const a = document.createElement('a');
+            a.setAttribute('href', `#${heading.id}`);
+            a.className = 'toc-link';
+            a.textContent = title;
+            li.appendChild(a);
+            listStack[listStack.length - 1].appendChild(li);
         });
-        
-        tocHTML += '</ul>';
-        tocNav.innerHTML = tocHTML;
+
+        tocNav.appendChild(rootList);
 
         // Add click handlers for TOC links
         const tocLinks = tocNav.querySelectorAll('.toc-link');
